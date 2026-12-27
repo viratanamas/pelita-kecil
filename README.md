@@ -1,4 +1,4 @@
-# Jejak Gembala
+# Pelita Kecil
 
 Cerita Alkitab, permainan, ayat hafalan, dan karaoke untuk anak. Tanpa iklan.
 
