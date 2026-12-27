@@ -496,7 +496,11 @@ const hz=m=>440*2**((m-69)/12);
 const sfx={note:m=>tone(hz(m),0,.5),good:()=>[72,76,79].forEach((m,i)=>tone(hz(m),i*.08,.35)),no:()=>tone(220,0,.25,{to:150,v:.16}),pop:()=>tone(520,0,.12,{to:760,v:.14}),win:()=>[60,64,67,72,76].forEach((m,i)=>tone(hz(m),i*.11,.6)),crash:()=>{tone(180,0,.3,{type:'square',to:60,v:.1});tone(900,0,.12,{to:300,v:.1})},whoosh:()=>tone(300,0,.25,{type:'sine',to:900,v:.12}),low:()=>tone(110,0,.7,{to:70,v:.25}),baa:v=>{for(let i=0;i<6;i++)tone(430-i*8,i*.07,.09,{type:'sawtooth',v:v*.16})}};
 let voice=null;const pick=()=>{const v=window.speechSynthesis?speechSynthesis.getVoices():[];voice=v.find(x=>/^id/i.test(x.lang))||null};
 if(window.speechSynthesis){pick();speechSynthesis.onvoiceschanged=pick}
-function speak(t,{word,end}={}){if(!window.speechSynthesis||S0.mute){return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='id-ID';if(voice)u.voice=voice;u.rate=.88;u.pitch=1.05;if(word)u.onboundary=e=>e.name!=='sentence'&&word(e.charIndex);u.onend=()=>end&&end();speechSynthesis.speak(u)}
+/* "Allah" dibaca "A-lah" seperti di gereja, bukan lafal Arab. Tulisan di layar tetap "Allah". */
+const lafal=t=>String(t).replace(/Allah/gi,'Alah');
+/* posisi kata di teks yang dibaca -> posisi di teks asli (tiap "Alah" satu huruf lebih pendek) */
+const asal=(t,i)=>{let n=i;for(const m of String(t).matchAll(/Allah/gi))if(m.index<n)n++;return n};
+function speak(t,{word,end}={}){if(!window.speechSynthesis||S0.mute){return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lafal(t));u.lang='id-ID';if(voice)u.voice=voice;u.rate=.88;u.pitch=1.05;if(word)u.onboundary=e=>e.name!=='sentence'&&word(asal(t,e.charIndex));u.onend=()=>end&&end();speechSynthesis.speak(u)}
 const hush=()=>window.speechSynthesis&&speechSynthesis.cancel();
 /* ---------- kerangka ---------- */
 const app=document.getElementById('app');let leave=null,keyMap={};
