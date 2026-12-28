@@ -909,13 +909,20 @@ function Stage(shots,beat){const box=$('.ks'),sv=$('.sv');let shot=-1,step=-1,ze
   return{line,total,play(on,at=null,b=null){box.classList.toggle('go',on);app.classList.toggle('play',on);if(b)box.style.setProperty('--b',b+'s');zero=on&&at!==null?document.timeline.currentTime+at*1000:null;tune()}}}
 
 /* layar penuh dan melebar selama bernyanyi. Kalau perangkat tidak bisa memutar layar, tampilannya yang diputar */
-function wide(back){let alive=1,held=0;const de=document.documentElement,isFull=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const isFull=()=>document.fullscreenElement||document.webkitFullscreenElement||matchMedia('(display-mode:fullscreen)').matches;
+const goFull=()=>{const de=document.documentElement;return isFull()?null:(de.requestFullscreen||de.webkitRequestFullscreen).call(de,{navigationUI:'hide'})};
+const endFull=()=>{try{const f=document.exitFullscreen||document.webkitExitFullscreen,r=(document.fullscreenElement||document.webkitFullscreenElement)&&f.call(document);r&&r.catch&&r.catch(()=>{})}catch(_){}};
+/* di HP dan tablet, layar penuh dimulai sejak anak memilih namanya dan tidak ditutup di antara lagu. Dengan begitu
+   pemberitahuan browser cukup muncul sekali di menu, tidak menutupi lirik */
+const touchy=()=>matchMedia('(pointer:coarse)').matches;
+async function fullMenu(){if(touchy())try{await goFull()}catch(_){}}
+function wide(back){let alive=1,held=0;
   const fit=()=>{app.classList.toggle('rot',innerHeight>innerWidth);app.style.setProperty('--w',innerHeight+'px');app.style.setProperty('--h',innerWidth+'px')};
-  const quit=()=>{try{const f=document.exitFullscreen||document.webkitExitFullscreen,r=isFull()&&f.call(document);r&&r.catch&&r.catch(()=>{})}catch(_){}};
+  const quit=()=>{try{window.scr.orientation.unlock()}catch(_){}if(!touchy())endFull()};
   /* tombol kembali Android menutup layar penuh, jadi dianggap keluar dari lagu */
   const chg=()=>{if(!isFull()&&held){held=0;if(!me.calm)back()}};
   app.classList.add('full');fit();addEventListener('resize',fit);document.addEventListener('fullscreenchange',chg);
-  const me={calm:0,async ask(){try{if(!isFull())await(de.requestFullscreen||de.webkitRequestFullscreen).call(de,{navigationUI:'hide'});if(!alive)return quit();await window.scr.orientation.lock('landscape');if(alive)held=1}catch(_){}},
+  const me={calm:0,async ask(){try{await goFull();if(!alive)return quit();await window.scr.orientation.lock('landscape');if(alive)held=1}catch(_){}},
     out(){alive=held=0;removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',chg);quit()}};return me}
 
 /* ---------- simpanan ---------- */
@@ -959,7 +966,7 @@ function home(){
   if(!S0.kids.length)return setup();
   screen('home',`<svg class="bg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice">${sky('#f3c987','#fff1d0')}${glow(400,330,300,'#fff',.9)}${cloud(130,90,1)}${cloud(680,120,.9)}${hill(330,'#b7bd6e')}${hill(400,'#8ba75c',30,120)}${an('sheep',90,400,.9)}${an('sheep',720,390,1)}${tree(640,380,.9)}</svg>
   <div class="hero"><h1 class="logo">Pelita <b>Kecil</b></h1><div class="who">${S0.kids.map((k,i)=>`<button class="kid" data-i="${i}" style="--c:${COL[k.c]}"><span class="av">${esc(k.name[0]||'?').toUpperCase()}</span><span>${esc(k.name)}</span><small><svg class="cs" viewBox="-72 -56 124 108">${A.sheep}</svg>${flockOf(k.stars)}</small></button>`).join('')}</div></div>${toffee('wave','homeT')}<button class="rb par" id="par">${ic('lock')}<span>Orang tua</span></button><div class="hl">${langBtn()}</div>`);onLang(home);
-  $$('.kid').forEach(b=>b.onclick=()=>{S0.cur=+b.dataset.i;save();sfx.good();speak(`Halo, ${kid().name}!`);setTimeout(map,350)});$('#par').onclick=()=>gate(parents)}
+  $$('.kid').forEach(b=>b.onclick=()=>{fullMenu();S0.cur=+b.dataset.i;save();sfx.good();speak(`Halo, ${kid().name}!`);setTimeout(map,350)});$('#par').onclick=()=>gate(parents)}
 const newKid=(name,lv,c)=>({name,lv,c,stars:0,done:{},songs:{}});
 function setup(){
   screen('page setup',`<div class="card wide"><h1>Siapa yang mau belajar?</h1><p>Isi nama anak dan pilih tingkatnya. Nama hanya disimpan di perangkat ini.</p><form id="f">${[0,1].map(i=>`<fieldset><input name="n${i}" maxlength="14" placeholder="Nama anak ${i+1}${i?' (boleh kosong)':''}" aria-label="Nama anak ${i+1}" autocomplete="off"><div class="seg"><label><input type="radio" name="l${i}" value="0" ${i?'checked':''}><span>4 sampai 6 tahun</span></label><label><input type="radio" name="l${i}" value="1" ${i?'':'checked'}><span>7 sampai 9 tahun</span></label></div></fieldset>`).join('')}<button class="big" type="submit">Mulai</button></form></div>`);
@@ -976,7 +983,7 @@ function map(){const STORIES=window.STORIES_ALL.map(loc);
   ${STORIES.map((s,i)=>{const[x,y]=P[i],u=unlocked(i),d=isDone(s),n=doneSteps(s).length;return `<g transform="translate(${x} ${y})" class="node ${u?'':'lk'} ${i===cur?'cur':''}" role="button" tabindex="0" data-i="${i}" aria-label="${esc(s.t)}${u?'':', terkunci'}"><circle r="62" fill="${d?'#ffd257':'#fff4dc'}" ${st(5)}/>${ICON[s.id]()}${Array.from({length:5},(_,j)=>`<circle cx="${-36+j*18}" cy="62" r="7.500" fill="${j<n?'#d9683c':'#fff'}" ${st(3)}/>`).join('')}${u?'':`<circle cx="44" cy="-42" r="19" fill="#7a6455" ${st(3)}/><g transform="translate(32 -54)" fill="none" stroke="#fff" stroke-width="2.500">${I.lock}</g>`}<text y="96" text-anchor="middle" class="lbl">${s.t.length>19?s.t.split(' ').reduce((a,w)=>{const l=a[a.length-1];(l+' '+w).length>17?a.push(w):a[a.length-1]=(l+' '+w).trim();return a},['']).map((l,k)=>`<tspan x="0" dy="${k?21:0}">${l}</tspan>`).join(''):s.t}</text></g>`}).join('')}
   ${cur>=0?`<image href="${TOFFEE.run}" x="${P[cur][0]-150}" y="${P[cur][1]-60}" width="100" height="94" class="walkT"/>`:''}</svg></div>
   <nav><button id="songs">${ic('note')}<span>Lagu</span></button><button id="field">${ic('heart')}<span>Padang Domba</span></button></nav>`);
-  onLang(map);$('#back').onclick=home;$('#songs').onclick=songs;$('#field').onclick=field;
+  onLang(map);$('#back').onclick=home;$('#songs').onclick=()=>{fullMenu();songs()};$('#field').onclick=field;
   const sc=$('.scroll');const focus=cur<0?9:cur;requestAnimationFrame(()=>{const k=sc.scrollWidth/W;sc.scrollLeft=P[focus][0]*k-sc.clientWidth/2});
   $$('.node').forEach(n=>n.onclick=()=>{const i=+n.dataset.i;if(unlocked(i)){sfx.pop();story(STORIES[i])}else{sfx.no();toast('Selesaikan cerita sebelumnya dulu, ya!',1)}})}
 function toast(t,say){let e=document.querySelector('.toast');if(e)e.remove();e=document.createElement('div');e.className='toast';e.textContent=tr(t);document.body.appendChild(e);if(say)speak(t);setTimeout(()=>e.remove(),2600)}
@@ -1095,7 +1102,7 @@ function pinPad(h,sub,done,forgot,back=home){let v='';screen('page',`<div class=
 function newPin(ok,back=home){pinPad('Buat PIN baru','Pilih 4 angka yang tidak diketahui anak.',a=>{pinPad('Ulangi PIN-nya','Masukkan 4 angka yang sama sekali lagi.',b=>{if(a!==b){sfx.no();toast('PIN-nya tidak sama. Coba lagi.');newPin(ok,back);return}S0.pin=a;S0.bad=0;save();sfx.good();ok();toast('PIN tersimpan.')},null,back)},null,back)}
 /* membuat PIN pertama atau mengganti PIN yang terlupa: soal hitungan orang dewasa */
 function adult(ok){const r=()=>13+(Math.random()*16|0),a=r()+(Math.random()*50|0),b=r();screen('page',`<div class="card"><h1>Khusus orang tua</h1><p>${S0.pin?'Jawab soal ini untuk membuat PIN baru.':'Jawab soal ini sekali saja untuk membuat PIN.'} Boleh pakai kalkulator.</p><p><b>${a} × ${b} = ?</b></p><form id="f"><input id="an" inputmode="numeric" autocomplete="off" aria-label="Jawaban"><button class="big">Lanjut</button></form><button class="lnk" id="bk">Kembali</button></div>`);$('#bk').onclick=home;$('#f').onsubmit=e=>{e.preventDefault();if(locked())return;if(+$('#an').value===a*b){S0.bad=0;save();newPin(ok)}else{miss();adult(ok);locked()}}}
-function gate(ok){if(!S0.pin)return adult(ok);pinPad('Khusus orang tua','Masukkan PIN',v=>{if(v===S0.pin){S0.bad=0;save();sfx.good();ok();return}miss();locked();return false},()=>adult(ok))}
+function gate(ok){endFull();if(!S0.pin)return adult(ok);pinPad('Khusus orang tua','Masukkan PIN',v=>{if(v===S0.pin){S0.bad=0;save();sfx.good();ok();return}miss();locked();return false},()=>adult(ok))}
 function parents(){screen('page',`<div class="card wide pr"><button class="rb" id="back" aria-label="Kembali">${ic('back')}</button><h1>Untuk orang tua</h1>
   <h2>Anak-anak</h2>${S0.kids.map((k,i)=>`<div class="row"><input data-n="${i}" value="${esc(k.name)}" maxlength="14" aria-label="Nama"><select data-l="${i}" aria-label="Tingkat"><option value="0" ${k.lv?'':'selected'}>4 sampai 6 tahun</option><option value="1" ${k.lv?'selected':''}>7 sampai 9 tahun</option></select><span>${STORIES.filter(s=>(k.done[s.id]||[]).length>=5).length} dari 10 cerita, ${flockOf(k.stars)} dari 100 domba</span></div>`).join('')}${S0.kids.length<4?'<button class="lnk" id="ad">Tambah anak</button>':''}
   <p class="note">Setiap kegiatan memberi jejak domba. Tiga jejak menuntun ke satu domba, sampai 100 domba pulang seperti dalam Lukas 15. Domba tidak hilang lagi setelah ketemu.</p><h2>Pengaturan</h2><button class="lnk" id="cp" style="align-self:start">Ganti PIN</button><label class="sw"><input type="checkbox" id="op" ${S0.open?'checked':''}><span>Buka semua cerita dan lagu sekarang</span></label><label class="sw"><input type="checkbox" id="yt" ${S0.vid?'checked':''}><span>Tampilkan video YouTube di menu Lagu. <b>Awas: YouTube bisa menampilkan iklan</b>, dan aplikasi ini tidak bisa mematikannya.</span></label><label class="sw"><input type="checkbox" id="mu" ${S0.mute?'':'checked'}><span>Suara cerita dan efek</span></label>
